@@ -87,11 +87,29 @@ async def get_product(product_id: int):
                         detail='Продукт не найден')
 
 @app.post('/products', status_code=status.HTTP_201_CREATED)
-async def create_product(product: list[dict[str, Any]] = Body()):
-    name = product.get('name', '')
-    category = product.get('category', '')
-    price = product.get('price', 0)
-    description = product.get('description', '')
+async def create_product(product: dict[str, Any] = Body()):
+    name = product.get('name')
+    category = product.get('category')
+    price = product.get('price')
+    description = product.get('description')
+
+    if not isinstance(name, str) or not name.strip():
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail='поле name обязательное и не должно быть пустой строкой'
+        )
+    if not isinstance(category, str) or not category.strip():
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail='поле category обязательное и не должно быть пустой строкой'
+            )
+    if not isinstance(price, (int, float)) or isinstance(price, bool) or price < 0:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail='Поле price обязательно и должно быть неотрицательным числом'
+            )
+    if not isinstance(description, str) or not description.strip():
+        description = ''
 
     next_id = max(prod['id'] for prod in PRODUCTS) + 1
     new_product = {
