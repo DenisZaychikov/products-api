@@ -1,4 +1,4 @@
-from fastapi import FastAPI, HTTPException, status
+from fastapi import FastAPI, HTTPException, status, Body
 from typing import Any
 
 app = FastAPI()
@@ -86,5 +86,22 @@ async def get_product(product_id: int):
     raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, 
                         detail='Продукт не найден')
 
+@app.post('/products', status_code=status.HTTP_201_CREATED)
+async def create_product(product: list[dict[str, Any]] = Body()):
+    name = product.get('name', '')
+    category = product.get('category', '')
+    price = product.get('price', 0)
+    description = product.get('description', '')
+
+    next_id = max(prod['id'] for prod in PRODUCTS) + 1
+    new_product = {
+        'id': next_id,
+        'name': name,
+        'category': category, 
+        'price': price,
+        'description': description
+    }
+    PRODUCTS.append(new_product)
+    return new_product
 
  
