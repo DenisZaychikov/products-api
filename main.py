@@ -87,29 +87,35 @@ async def get_product(product_id: int):
                         detail='Продукт не найден')
 
 @app.post('/products', status_code=status.HTTP_201_CREATED)
-async def create_product(product: dict[str, Any] = Body()):
+async def create_product(product: dict[str, Any] = Body(
+    ...,
+    examples=[{'name': 'Название товара',
+             'category': 'Категория',
+             'price': 0.0,
+             'description': 'Описание товара'}])
+             ):
     name = product.get('name')
     category = product.get('category')
     price = product.get('price')
     description = product.get('description')
 
+    errors = []
+
     if not isinstance(name, str) or not name.strip():
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-            detail='поле name обязательное и не должно быть пустой строкой'
-        )
+        errors.append('поле name обязательное и не должно быть пустой строкой')
+
     if not isinstance(category, str) or not category.strip():
-            raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-                detail='поле category обязательное и не должно быть пустой строкой'
-            )
+        errors.append('поле category обязательное и не должно быть пустой строкой')
+
     if not isinstance(price, (int, float)) or isinstance(price, bool) or price < 0:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-            detail='Поле price обязательно и должно быть неотрицательным числом'
-            )
+        errors.append('Поле price обязательно и должно быть неотрицательным числом')
+
     if not isinstance(description, str) or not description.strip():
         description = ''
+
+    if errors:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, 
+                      detail=errors)
 
     next_id = max(prod['id'] for prod in PRODUCTS) + 1
     new_product = {
@@ -122,4 +128,57 @@ async def create_product(product: dict[str, Any] = Body()):
     PRODUCTS.append(new_product)
     return new_product
 
- 
+@app.put('/products/{product_id}', status_code=status.HTTP_204_NO_CONTENT)
+async def update_product(
+    product_id: int,
+    product: dict[str, Any] = Body(
+        ...,
+        examples=[{'name': 'Название товара',
+                 'category': 'Категория',
+                 'price': 0.0,
+                 'description': 'Описание товара'}])
+                 ):
+    
+    name = product.get('name')
+    category = product.get('category')
+    price = product.get('price')
+    description = product.get('description')
+
+    errors = []
+    
+    if not isinstance(name, str) or not name.strip():
+        errors.append('поле name обязательное и не должно быть пустой строкой')
+
+    if not isinstance(category, str) or not category.strip():
+        errors.append('поле category обязательное и не должно быть пустой строкой')
+
+    if not isinstance(price, (int, float)) or isinstance(price, bool) or price < 0:
+        errors.append('Поле price обязательно и должно быть неотрицательным числом')
+
+    if not isinstance(description, str) or not description.strip():
+        description = ''
+
+    if errors:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                            detail=errors)
+
+    for i in range(len(PRODUCTS)):
+        if PRODUCTS[i].get('id') == product_id:
+            PRODUCTS[i] = {
+                'id': product_id,
+                'name': name,
+                'price': price,
+                'category': category, 
+                'description': description
+            }
+            return
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND,
+                            detail='Такого product_id нет')
+
+@app.delete('/products/{product_id}', status_code=status.HTTP_204_NO_CONTENT)
+async def delete_product(product_id: int):
+    for i in range(len(PRODUCTS)):
+        if PRODUCTS[i].get('id') == product_id:
+            PRODUCTS.pop(i)
+            return
+    raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail='Такого продукта нет')
