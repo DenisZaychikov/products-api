@@ -1,90 +1,100 @@
 from fastapi import FastAPI, HTTPException, status, Body
+from pydantic import BaseModel, Field
 from typing import Any
 
 app = FastAPI()
 
-PRODUCTS: list[dict[str, Any]] = [
-    {
-        "id": 1,
-        "name": "Ноутбук",
-        "category": "Электроника",
-        "price": 89990.0,
-        "description": "Лёгкий ноутбук для работы и учёбы",
-    },
-    {
-        "id": 2,
-        "name": "Смартфон",
-        "category": "Электроника",
-        "price": 54990.0,
-        "description": "Смартфон с хорошей камерой",
-    },
-    {
-        "id": 3,
-        "name": "Кофеварка",
-        "category": "Бытовая техника",
-        "price": 12990.0,
-        "description": "Капельная кофеварка для дома",
-    },
-    {
-        "id": 4,
-        "name": "Чайник",
-        "category": "Бытовая техника",
-        "price": 2990.0,
-        "description": "Электрический чайник, объём 1.7 л",
-    },
-    {
-        "id": 5,
-        "name": "Книга по Python",
-        "category": "Книги",
-        "price": 1490.0,
-        "description": "Введение в язык программирования Python",
-    },
-    {
-        "id": 6,
-        "name": "Книга по FastAPI",
-        "category": "Книги",
-        "price": 1990.0,
-        "description": "Практическое руководство по фреймворку FastAPI",
-    },
+class PorductBase(BaseModel):
+    name: str = Field(min_length=3, description='Имя')
+    category: str = Field(min_length=3, description='Категория')
+    price: float = Field(ge=0, description='Цена')
+    description: str = Field(default='', description='Описание')
+
+class Product(PorductBase):
+    id: int
+
+PRODUCTS: list[Product] = [
+    Product(
+        id=1,
+        name="Ноутбук",
+        category="Электроника",
+        price=89990.0,
+        description="Лёгкий ноутбук для работы и учёбы",
+        ),
+    Product(
+        id=2,
+        name="Смартфон",
+        category="Электроника",
+        price=54990.0,
+        description="Смартфон с хорошей камерой",
+        ),
+    Product(
+        id=3,
+        name="Кофеварка",
+        category="Бытовая техника",
+        price=12990.0,
+        description="Капельная кофеварка для дома",
+        ),
+    Product(
+        id=4,
+        name="Чайник",
+        category="Бытовая техника",
+        price=2990.0,
+        description="Электрический чайник, объём 1.7 л",
+        ),
+    Product(
+        id=5,
+        name="Книга по Python",
+        category="Книги",
+        price=1490.0,
+        description="Введение в язык программирования Python",
+        ),
+    Product(
+        id=6,
+        name="Книга по FastAPI",
+        category="Книги",
+        price=1990.0,
+        description="Практическое руководство по фреймворку FastAPI",
+        )
 ]
 
 @app.get('/health')
 def healthcheck():
     return {'status': 'ok'}
 
-@app.get('/products')
+@app.get('/products', response_model=list[Product])
 async def get_products():
     return PRODUCTS
 
-@app.get("/products/search")
-async def search(q: str):
+@app.get("/products/search", response_model=list[Product])
+async def search_products(q: str):
     query = q.casefold()
-    result = [product for product in PRODUCTS 
-              if query in product.get('name', '').casefold() 
-              or query in product.get('description', '').casefold()]
-    return result
+    return [product for product in PRODUCTS
+            if query in product.name.casefold()
+            or query in product.description.casefold()]
 
-@app.get('/products/by-price')
+@app.get('/products/by-price', response_model=list[Product])
 async def get_products_by_price(min_price: float, max_price: float):
-    result = [product for product in PRODUCTS if product.get('price', 0) >= min_price and product.get('price', 0) <= max_price]
-    return result
-
-@app.get('/products/by-category')
+    return [product for product in PRODUCTS 
+            if product.price >= min_price and product.price <= max_price]
+    
+@app.get('/products/by-category', response_model=list[Product])
 async def get_products_by_category(category: str):
-    result = []
-    for product in PRODUCTS:
-        cur_category:str = product.get('category', '')
-        if category.casefold() == cur_category.casefold():
-            result.append(product)
-    return result
-
-@app.get('/products/{product_id}')
+    return [product for product in PRODUCTS 
+            if product.category.casefold() == category.casefold()]
+    
+@app.get('/products/{product_id}', response_model=Product)
 async def get_product(product_id: int):
-    for product in PRODUCTS:
-        if product.get('id') == product_id:
-            return product
-    raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, 
-                        detail='Продукт не найден')
+    try:
+        return [product for product in PRODUCTS if product.id == product_id][0]
+    except IndexError:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, 
+                                detail='Продукт не найден')
+    # for product in PRODUCTS:
+    #     if product.get('id') == product_id:
+    #         return product
+    # raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, 
+    #                     detail='Продукт не найден')
 
 @app.post('/products', status_code=status.HTTP_201_CREATED)
 async def create_product(product: dict[str, Any] = Body(
